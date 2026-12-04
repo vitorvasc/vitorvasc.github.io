@@ -31,4 +31,4 @@ npm run serve      # serve the production build
 
 ## License
 
-Content is licensed under CC BY-SA 4.0.
+Content is licensed under CC BY-SA 4.0; code under the MIT license (`LICENSE.txt`).
