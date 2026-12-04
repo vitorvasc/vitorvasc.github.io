@@ -1,0 +1,8 @@
+{
+  "label": "ClickHouse",
+  "position": 3,
+  "link": {
+    "type": "generated-index",
+    "description": "Schema design and queries for telemetry data."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "label": "OpenTelemetry & Observability",
+  "position": 2,
+  "link": {
+    "type": "generated-index",
+    "description": "Instrumentation, the Collector, semantic conventions and tracing at scale."
+  }
+}

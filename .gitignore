@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Docusaurus
+build/
+.docusaurus/
+.cache-loader/
+
+# Generated at build time by scripts/sync-talks.mjs
+src/data/talks.json
+
+# Misc
+.DS_Store
+.env*
+!.env.example
+npm-debug.log*
+.inbox/

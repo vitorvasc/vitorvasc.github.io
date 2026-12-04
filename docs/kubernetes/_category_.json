@@ -1,0 +1,8 @@
+{
+  "label": "Kubernetes & Cloud",
+  "position": 4,
+  "link": {
+    "type": "generated-index",
+    "description": "Clusters, GitOps and the infrastructure I run."
+  }
+}
