@@ -1,6 +1,5 @@
 ---
 title: ClickHouse
-sidebar_label: Overview
 stub: true
 ---
 

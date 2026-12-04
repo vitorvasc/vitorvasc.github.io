@@ -1,6 +1,5 @@
 ---
 title: Kubernetes & Cloud
-sidebar_label: Overview
 stub: true
 ---
 

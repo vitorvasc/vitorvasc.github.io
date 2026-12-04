@@ -1,6 +1,5 @@
 ---
 title: Cheat sheets
-sidebar_label: Overview
 stub: true
 ---
 

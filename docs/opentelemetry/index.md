@@ -1,6 +1,5 @@
 ---
 title: OpenTelemetry & Observability
-sidebar_label: Overview
 stub: true
 ---
 

@@ -1,6 +1,5 @@
 ---
 title: AI tooling
-sidebar_label: Overview
 stub: true
 ---
 
