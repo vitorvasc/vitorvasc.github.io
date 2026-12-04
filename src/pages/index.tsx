@@ -75,7 +75,7 @@ function RecentPostsPanel({posts}: {posts: RecentContent['posts']}) {
 
 function RecentNotesPanel({notes}: {notes: RecentContent['notes']}) {
   return (
-    <Panel title="recently updated notes" status={notes.length ? 'ok' : 'idle'} meta={<Link to="/notes/intro">notes →</Link>}>
+    <Panel title="recently updated notes" status={notes.length ? 'ok' : 'idle'} meta={<Link to="/notes">notes →</Link>}>
       {notes.length ? (
         <ul className={styles.list}>
           {notes.map((note) => (

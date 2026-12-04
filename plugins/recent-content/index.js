@@ -25,7 +25,7 @@ module.exports = function recentContentPlugin() {
 
       const notes = (docs?.loadedVersions ?? [])
         .flatMap((version) => version.docs)
-        .filter((doc) => !doc.unlisted && doc.id !== 'intro')
+        .filter((doc) => !doc.unlisted && doc.id !== 'intro' && !doc.frontMatter.stub)
         .sort((a, b) => (b.lastUpdatedAt ?? 0) - (a.lastUpdatedAt ?? 0))
         .slice(0, MAX_ITEMS)
         .map((doc) => ({

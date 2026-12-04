@@ -144,7 +144,7 @@ const config: Config = {
           title: 'Site',
           items: [
             {label: 'Blog', to: '/blog'},
-            {label: 'Notes', to: '/notes/intro'},
+            {label: 'Notes', to: '/notes'},
             {label: 'Talks', to: '/talks'},
             {label: 'About', to: '/about'},
           ],

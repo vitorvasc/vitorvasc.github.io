@@ -1,8 +1,4 @@
 {
   "label": "AI tooling",
-  "position": 5,
-  "link": {
-    "type": "generated-index",
-    "description": "Coding agents and the workflows around them."
-  }
+  "position": 5
 }
