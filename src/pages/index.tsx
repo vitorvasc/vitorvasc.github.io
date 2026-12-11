@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
+import Heading from '@theme/Heading';
 import {usePluginData} from '@docusaurus/useGlobalData';
 import Panel from '@site/src/components/Panel';
 import AiUsagePanel from '@site/src/components/widgets/AiUsagePanel';
@@ -28,7 +29,9 @@ function Intro() {
         <p className={styles.prompt}>
           <span className={styles.promptUser}>vitor@vasconcellos.dev</span>:~$ whoami
         </p>
-        <h1 className={styles.name}>Vitor Vasconcellos</h1>
+        <Heading as="h1" className={styles.name}>
+          Vitor Vasconcellos
+        </Heading>
         <p className={styles.headline}>
           Software engineer at DoorDash, OpenTelemetry maintainer. I work on observability and open source, and write
           about what I learn along the way.

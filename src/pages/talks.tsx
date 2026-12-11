@@ -54,7 +54,7 @@ export default function Talks(): ReactNode {
       <main className={styles.main}>
         <Heading as="h1">Talks</Heading>
         <p className={styles.lead}>
-          Talks I've given at conferences, meetups and community events. Slides and recordings live in{' '}
+          Talks I&apos;ve given at conferences, meetups and community events. Slides and recordings live in{' '}
           <Link href="https://github.com/vitorvasc/talks">vitorvasc/talks</Link>.
         </p>
         {talks.map((talk) => (
