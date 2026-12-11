@@ -4,7 +4,7 @@ slug: guia-contribuicao-otel-docs-pt
 date: 2024-07-26
 authors: [vitor]
 tags: [opentelemetry, localization, portugues, guia, contribuicao, pt-br]
-image: ./cover.png
+image: ./cover.jpg
 ---
 
 Olá! Aqui você irá encontrar todas (ou quase todas) as informações que você precisa para começar

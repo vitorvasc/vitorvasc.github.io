@@ -4,7 +4,7 @@ slug: 7-days-otel-day-1-introduction-to-observability-and-opentelemetry
 date: 2025-05-26
 authors: [vitor]
 tags: [opentelemetry, observability, 7-days-of-opentelemetry]
-image: ./cover.png
+image: ./cover.jpg
 draft: true
 ---
 

@@ -4,7 +4,7 @@ slug: 7-days-otel-day-4-first-opentelemetry-instrumentation
 date: 2025-05-29
 authors: [vitor]
 tags: [opentelemetry, observability, 7-days-of-opentelemetry]
-image: ./cover.png
+image: ./cover.jpg
 draft: true
 ---
 
