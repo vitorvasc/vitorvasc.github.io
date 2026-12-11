@@ -1,0 +1,140 @@
+---
+title: How a Parquet file is laid out
+sidebar_label: 1. Parquet file anatomy
+description: Row groups, column chunks, pages and the footer, and how a Parquet reader uses them to skip span data.
+---
+
+import PruningLab from '@site/src/components/learn/PruningLab';
+import Quiz from '@site/src/components/learn/Quiz';
+import Recall from '@site/src/components/learn/Recall';
+
+# How a Parquet file is laid out
+
+**Goal:** given a span query and a file's footer statistics, predict which bytes a Parquet reader fetches.
+
+:::tip[Primary source]
+The [`apache/parquet-format` README](https://github.com/apache/parquet-format/blob/master/README.md) is the specification. It is short; read the "File format" and "Nested encoding" sections alongside this page.
+:::
+
+## The layout
+
+A Parquet file splits a table twice: horizontally into **row groups**, then vertically into one **column chunk** per column inside each row group. Each column chunk is a sequence of **pages**, the unit of encoding and compression. A column chunk can start with one dictionary page ([spec](https://github.com/apache/parquet-format/blob/master/README.md)).
+
+```text
+spans.parquet
+  "PAR1"                                         magic bytes
+  row group 0
+    column chunk  trace_id       page | page | page ...
+    column chunk  service.name   dictionary page | page ...
+    column chunk  duration_ms    page | page ...
+  row group 1
+    ...
+  page index (ColumnIndex + OffsetIndex)         per-page min/max and offsets
+  footer: FileMetaData                           schema, row group offsets, statistics
+  footer length (4 bytes)
+  "PAR1"
+```
+
+The footer (`FileMetaData`, Thrift-encoded) sits at the end and is written after the data, so a writer can produce the file in a single pass ([spec](https://github.com/apache/parquet-format/blob/master/README.md)). A reader does the opposite: it reads the last bytes first, finds the footer, and plans every other read from it.
+
+The spec recommends large row groups (512 MB to 1 GB) and 8 KB pages ([spec](https://github.com/apache/parquet-format/blob/master/README.md)). Telemetry backends pick their own sizes; Tempo's original design used row groups of about 50 to 100 MB ([Tempo design doc](https://github.com/grafana/tempo/blob/main/docs/design-proposals/2022-04%20Parquet.md)).
+
+<Recall prompt="Why is the footer at the end of the file and not the beginning?">
+
+The writer only knows the row group offsets and statistics after it has written the data. Putting the metadata last lets it write the file in one pass. Readers pay for this with one extra read: fetch the tail, then fetch the columns.
+
+</Recall>
+
+## How a reader skips data
+
+A query such as "spans from `checkout` slower than 1 s, return `trace_id`" goes through four filters, each cheaper than reading data:
+
+1. **Column projection.** Only the column chunks for `trace_id`, `service.name` and `duration_ms` are fetched. The `span_attributes` chunk, often the largest, is never touched.
+2. **Row group statistics.** The footer holds min/max per column chunk. If `checkout` falls outside a row group's `service.name` min/max, or the row group's `duration_ms` max is below 1000, the whole row group is skipped.
+3. **Page index.** `ColumnIndex` stores min/max per page and `OffsetIndex` maps rows to pages, so a reader can skip pages inside a row group it could not skip. The index sits near the footer, outside the row group metadata ([PageIndex.md](https://github.com/apache/parquet-format/blob/master/PageIndex.md)).
+4. **Bloom filters.** For high-cardinality columns where a dictionary is too large and min/max covers nearly every value, a per-column-chunk bloom filter answers "definitely not here". About 10.5 bits per distinct value gives a 1% false-positive rate ([BloomFilter.md](https://github.com/apache/parquet-format/blob/master/BloomFilter.md)).
+
+Min/max statistics only prune when the data is clustered on the filtered column. The writer decides the sort order, and the lab below shows what that choice costs.
+
+<PruningLab />
+
+**Try this:**
+
+1. With the arrival-order layout, filter `service.name = checkout` with the duration filter off. Count the row groups skipped.
+2. Switch to the sorted layout without changing anything else.
+3. Still on the sorted layout, find a `checkout` query that reads at least one row group and fetches less than 5% of the file. Note which column you had to drop from `SELECT` to get there.
+
+<Recall prompt="In step 1, why did the service filter skip nothing?">
+
+Spans arrive interleaved across services, so every row group's `service.name` range runs from `api` to `web`, and `checkout` sits inside all of them. Sorting by `service.name` clusters each service into one or two row groups, and the same statistics now exclude the rest.
+
+</Recall>
+
+## Encodings that matter for telemetry
+
+Encodings are chosen per column chunk ([Encodings.md](https://github.com/apache/parquet-format/blob/master/Encodings.md)):
+
+| Encoding | What it does | Telemetry column it suits |
+|---|---|---|
+| Dictionary (`RLE_DICTIONARY`) | Stores each distinct value once in a dictionary page; data pages hold small integer indices. Falls back to `PLAIN` when the dictionary grows too large. | `service.name`, span name, metric name, label values |
+| `DELTA_BINARY_PACKED` | Stores INT32/INT64 values as bit-packed deltas from a block minimum. | Timestamps, durations |
+| `BYTE_STREAM_SPLIT` | Splits each value's bytes into separate streams. It does not shrink data by itself; it helps the compressor that runs afterwards. | Float gauge and counter values |
+| RLE / bit-packing hybrid | Run-length encodes small integers. | Dictionary indices, repetition/definition levels, booleans |
+
+Compression (ZSTD, LZ4_RAW, Snappy and others) is then applied per column ([Compression.md](https://github.com/apache/parquet-format/blob/master/Compression.md)).
+
+## Nested data: a trace as one row
+
+OTLP data is nested: a trace has resources, each resource has scopes, each scope has spans. Parquet stores nested fields as flat columns using the encoding from Google's [Dremel paper](https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets-2/). Each value carries a **repetition level** (which repeated field in its path it repeats at) and a **definition level** (how many optional fields in its path are present). Nulls exist only as definition levels; they take no space in the data itself ([spec](https://github.com/apache/parquet-format/blob/master/README.md)).
+
+This is how Grafana Tempo stores one trace per row with spans nested inside it ([Tempo schema](https://grafana.com/docs/tempo/latest/operations/schema/)). [Lesson 2](./02-parquet-in-telemetry-backends.mdx) covers what that buys and costs.
+
+<Quiz
+  questions={[
+    {
+      q: 'A reader wants spans with duration_ms > 2000. What does it read before any data page?',
+      options: [
+        'The header at the file start',
+        'The first page of every column',
+        'The footer at the file end',
+        'A separate index file per table',
+      ],
+      answer: 2,
+      explain:
+        'FileMetaData is at the end, preceded by its 4-byte length and the PAR1 magic. It holds the schema, row group offsets and statistics the reader needs to plan everything else.',
+    },
+    {
+      q: "A file is written in arrival order. The query filters service.name = 'checkout', and no row group is skipped. Why?",
+      options: [
+        'String columns carry no min/max statistics at all',
+        'Each row group spans the full service range',
+        'The reader skips only on the first column',
+        'Equality filters need a bloom filter to prune',
+      ],
+      answer: 1,
+      explain:
+        "Interleaved services give every row group a min/max of roughly 'api' to 'web'. Statistics exist, but they cannot exclude a value inside the range. Sorting by service.name fixes it.",
+    },
+    {
+      q: 'Which Parquet feature is designed for a needle lookup such as trace_id = a random 16-byte ID?',
+      options: [
+        'Dictionary pages on the trace_id column chunk',
+        'Delta encoding on the trace_id column chunk',
+        'Min/max statistics on the trace_id column chunk',
+        'Bloom filters on the trace_id column chunk',
+      ],
+      answer: 3,
+      explain:
+        'Random IDs make min/max span almost the whole key space, and the dictionary would be as large as the data. The spec adds split-block bloom filters for exactly this case.',
+    },
+    {
+      q: 'Which encoding splits float64 gauge values into byte streams so ZSTD compresses them better?',
+      options: ['BYTE_STREAM_SPLIT', 'DELTA_BINARY_PACKED', 'RLE_DICTIONARY', 'PLAIN'],
+      answer: 0,
+      explain:
+        'BYTE_STREAM_SPLIT does not reduce size on its own. Grouping the sign/exponent bytes together gives the compressor longer runs of similar bytes.',
+    },
+  ]}
+/>
+
+Next: [Parquet in trace and metric backends](./02-parquet-in-telemetry-backends.mdx). Terms used here are in the [glossary](../reference/glossary.md).

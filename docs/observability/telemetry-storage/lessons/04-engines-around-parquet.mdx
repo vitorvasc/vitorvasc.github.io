@@ -1,0 +1,130 @@
+---
+title: What engines build around Parquet
+sidebar_label: 4. Engines around the format
+description: The write path, index files and table layouts that telemetry engines add around Parquet, and what changes when a backend uses its own columnar format instead.
+---
+
+import Quiz from '@site/src/components/learn/Quiz';
+import Recall from '@site/src/components/learn/Recall';
+
+# What engines build around Parquet
+
+**Goal:** given a telemetry storage design, name how it buffers writes, compacts files, adds indexes and tracks its files, and whether it uses Parquet at all.
+
+:::tip[Primary source]
+The [GreptimeDB storage engine docs](https://docs.greptime.com/contributor-guide/datanode/storage-engine/) describe a complete write path that ends in Parquet files. Read them as a worked example of the "engine around the format" that [lesson 3](./03-clickhouse-mergetree-vs-parquet.mdx) says Parquet lacks.
+:::
+
+[Lesson 2](./02-parquet-in-telemetry-backends.mdx) ended with a gap: Parquet files are written once with the footer last, so a backend has to buffer recent data somewhere before it can write a file. This lesson covers four patterns that fill that gap or work around it.
+
+## Pattern 1: an LSM write path that ends in Parquet
+
+An LSM tree accepts small writes in memory and turns them into immutable sorted files in the background. When those files are Parquet, the path looks like this ([storage engine docs](https://docs.greptime.com/contributor-guide/datanode/storage-engine/)):
+
+1. Writes go to a write-ahead log (WAL) and an in-memory **memtable**.
+2. A flush writes the memtable into a new immutable **SST** (sorted string table) file, here a Parquet file sorted by primary key and then time. Each SST is split into row groups with min/max and null statistics.
+3. **Compaction** merges small SSTs into larger ones. Time-window compaction groups SSTs into time windows, so expired windows can be dropped by TTL.
+4. A **manifest** records the engine's metadata, such as which SSTs exist.
+5. A scan prunes in three steps: time range, row group statistics, then indexes.
+
+Step 2 applies the [pruning lab](./01-parquet-file-anatomy.mdx) from lesson 1: sorting before the file is written is what makes row group statistics skip data.
+
+<Recall prompt="Map the LSM pieces onto the four things a Parquet backend has to supply: write buffer, compaction, extra indexes, catalog.">
+
+Write buffer: WAL plus memtable. Compaction: time-window merges of SSTs. Catalog: the manifest. Extra indexes: the next pattern. Parquet itself only provides the file format and its row group statistics.
+
+</Recall>
+
+## Pattern 2: index files beside each data file
+
+Parquet's own skipping stops at min/max statistics, the page index and bloom filters. An engine can add richer indexes, such as an inverted index (bitmaps plus an FST), a bloom-filter skipping index or a full-text index, and store them in a separate file per data file ([persistence and indexing](https://docs.greptime.com/contributor-guide/datanode/data-persistence-indexing/)). The Parquet file stays a plain Parquet file.
+
+The costs, as documented for one such engine ([data index docs](https://docs.greptime.com/user-guide/manage-data/data-index/)):
+
+- The indexes take extra storage.
+- They increase flush and compaction latency, because every new file needs its index built.
+- An inverted index is a poor fit for very high-cardinality columns, such as a request ID.
+
+Compare with lessons 2 and 3: Tempo keeps its own trace ID index beside each block, and ClickHouse stores skip indexes inside each part.
+
+## Pattern 3: many metrics, one physical table
+
+Prometheus remote write can create one logical table per metric name, which means thousands of small tables. One alternative keeps the logical tables for queries but stores them all in a single shared wide physical table. The documented benefits are lower storage overhead and better compression when there are thousands of metric tables ([Prometheus ingest](https://docs.greptime.com/user-guide/ingest-data/for-observability/prometheus/), [engines](https://docs.greptime.com/reference/about-greptimedb-engines/)).
+
+The Cortex Parquet layout from [lesson 2](./02-parquet-in-telemetry-backends.mdx) makes a similar choice: its labels file holds one row per time series, with one column per label name, so all metrics share one table ([Cortex proposal](https://cortexmetrics.io/docs/proposals/parquet-storage/)).
+
+## Pattern 4: skip Parquet and design a format per signal
+
+Some backends do not use Parquet. One commercial backend describes custom columnar formats designed separately for logs, traces and metrics, behind one query interface ([BrontoDB post](https://bronto.io/blog/brontodb-the-polymorphic-database-for-observability)). Its posts describe:
+
+- Indexes on every record: a bloom filter, a summary index (a per-key value dictionary plus per-key statistics) and a partition index ([BrontoDB post](https://bronto.io/blog/brontodb-the-polymorphic-database-for-observability), [search architecture post](https://bronto.io/blog/why-is-bronto-so-fast)).
+- Long-term data on object storage such as S3, with large searches fanned out to serverless functions such as AWS Lambda ([search architecture post](https://bronto.io/blog/why-is-bronto-so-fast)).
+
+A custom format can be fitted to each signal's shape. The cost is that the files are opaque: there is no public spec, so they can't be inspected the way lesson 1 inspected a Parquet footer, and general-purpose Parquet readers can't open them. Performance and compression figures in posts like these come from the vendor, without published methodology.
+
+## The design space
+
+| | Storage unit | Who sets the sort order | Extra indexes | Where data lives |
+|---|---|---|---|---|
+| Tempo | Parquet block, one trace per row | Tempo (by trace ID) | Bloom filters, trace ID index | Object storage |
+| Cortex/Thanos Parquet | Parquet file, one series per row | Converter | Parquet bloom filters on chosen labels | Object storage |
+| ClickHouse MergeTree | Part (ClickHouse format) | `ORDER BY` on the table | Skip indexes, lookup tables | Local disk, S3 tiering, or object storage in ClickHouse Cloud |
+| LSM engine on Parquet | Parquet SST | Primary key, then time | Separate index file per SST | Local disk or object storage |
+| Custom per-signal format | Custom columnar files | Not public | Bloom, summary and partition indexes | Object storage |
+
+Sources: Cortex/Thanos from the [`parquet-common` README](https://github.com/prometheus-community/parquet-common); ClickHouse from its [MergeTree](https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree) and [SharedMergeTree](https://clickhouse.com/docs/cloud/reference/shared-merge-tree) docs; the last two rows from the documentation cited in patterns 1, 2 and 4.
+
+<Quiz
+  questions={[
+    {
+      q: 'In an LSM engine that stores Parquet files, what happens when a memtable is flushed?',
+      options: [
+        'Rows are appended to an existing file',
+        'Rows become a new immutable Parquet file',
+        'Rows are sent out to serverless functions',
+        'Rows stay in the WAL until compaction',
+      ],
+      answer: 1,
+      explain:
+        'A Parquet file cannot be appended to once its footer is written. The flush writes a new sorted file, and compaction merges small files later.',
+    },
+    {
+      q: 'Which column is the poorest fit for an inverted index, per the documented trade-offs?',
+      options: [
+        'A status code with five values',
+        'A service name with ten values',
+        'A region label with three values',
+        'A request ID unique per span',
+      ],
+      answer: 3,
+      explain:
+        'An inverted index maps each distinct value to the rows that hold it. With a new value on every span, it holds an entry per row and narrows little.',
+    },
+    {
+      q: 'How does the shared-physical-table design handle thousands of Prometheus metrics?',
+      options: [
+        'Stores many metrics in one table',
+        'Writes one file for each metric',
+        'Converts every metric into TSDB blocks',
+        'Drops metrics without any recent samples',
+      ],
+      answer: 0,
+      explain:
+        'Each metric stays a logical table for queries, but they share one wide physical table, which cuts per-table overhead and compresses better.',
+    },
+    {
+      q: 'What does a backend give up by using a custom columnar format instead of Parquet?',
+      options: [
+        'The ability to compress all its data',
+        'Keeping its data on cheap object storage',
+        'Using any Parquet reader on its files',
+        'Building an index on every single record',
+      ],
+      answer: 2,
+      explain:
+        'Custom formats can still compress, live on object storage and index every record. What they lose is a public spec that other tools can read.',
+    },
+  ]}
+/>
+
+Back to the [overview](../index.md), or review with the [cheat sheet](../reference/cheat-sheet.md).
