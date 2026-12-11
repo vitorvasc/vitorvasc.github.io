@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { parseTalk } from './talks-parser.mjs';
+import {test} from 'node:test';
+import {parseTalk} from './talks-parser.mjs';
 
 const single = `# Observability for Critical Applications at MELI
 

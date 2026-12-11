@@ -17,7 +17,13 @@ const isoDay = (value: string | number) => new Date(value).toISOString().slice(0
 function Intro() {
   return (
     <section className={styles.intro}>
-      <img className={styles.avatar} src="/img/avatar.png" alt="Cartoon of Vitor with two dachshunds" width={96} height={96} />
+      <img
+        className={styles.avatar}
+        src="/img/avatar.png"
+        alt="Cartoon of Vitor with two dachshunds"
+        width={96}
+        height={96}
+      />
       <div>
         <p className={styles.prompt}>
           <span className={styles.promptUser}>vitor@vasconcellos.dev</span>:~$ whoami

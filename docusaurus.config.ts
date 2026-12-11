@@ -87,10 +87,7 @@ const config: Config = {
     ],
   ],
 
-  plugins: [
-    './plugins/recent-content',
-    './plugins/legacy-redirects',
-  ],
+  plugins: ['./plugins/recent-content', './plugins/legacy-redirects'],
 
   themes: [
     [
@@ -110,7 +107,10 @@ const config: Config = {
   themeConfig: {
     image: 'img/avatar.png',
     metadata: [
-      {name: 'description', content: 'Vitor Vasconcellos: software engineer, OpenTelemetry maintainer, observability and open source.'},
+      {
+        name: 'description',
+        content: 'Vitor Vasconcellos: software engineer, OpenTelemetry maintainer, observability and open source.',
+      },
     ],
     colorMode: {
       defaultMode: 'dark',

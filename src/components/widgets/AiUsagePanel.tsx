@@ -19,9 +19,17 @@ function Sparkline({points}: {points: number[]}) {
   if (points.length < 2) return null;
   const max = Math.max(...points, 1);
   const step = 100 / (points.length - 1);
-  const d = points.map((v, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(2)},${(30 - (v / max) * 28).toFixed(2)}`).join(' ');
+  const d = points
+    .map((v, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(2)},${(30 - (v / max) * 28).toFixed(2)}`)
+    .join(' ');
   return (
-    <svg className={styles.sparkline} viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Daily tokens">
+    <svg
+      className={styles.sparkline}
+      viewBox="0 0 100 30"
+      preserveAspectRatio="none"
+      role="img"
+      aria-label="Daily tokens"
+    >
       <path d={d} />
     </svg>
   );
@@ -46,7 +54,8 @@ export default function AiUsagePanel() {
     <Panel
       title="ai coding usage"
       status={state.source === 'live' ? 'ok' : 'stale'}
-      meta={`${data.windowDays}d · ${formatAge(generatedAt)}`}>
+      meta={`${data.windowDays}d · ${formatAge(generatedAt)}`}
+    >
       <div className={styles.stats}>
         <div>
           <span className={styles.statValue}>{compact.format(data.totals.tokens)}</span>
@@ -64,7 +73,10 @@ export default function AiUsagePanel() {
         {data.byTool.map((t) => (
           <li key={t.tool}>
             <span>{t.tool}</span>
-            <span className={styles.bar} style={{'--share': t.tokens / Math.max(data.totals.tokens, 1)} as React.CSSProperties} />
+            <span
+              className={styles.bar}
+              style={{'--share': t.tokens / Math.max(data.totals.tokens, 1)} as React.CSSProperties}
+            />
             <span>{compact.format(t.tokens)}</span>
           </li>
         ))}
