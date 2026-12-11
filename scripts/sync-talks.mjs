@@ -2,12 +2,21 @@
 // Falls back to src/data/talks.fallback.json when the clone fails, so an
 // offline or rate-limited build still works.
 
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parseTalk } from './talks-parser.mjs';
+import {execFileSync} from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+  copyFileSync,
+  statSync,
+} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, relative} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {parseTalk} from './talks-parser.mjs';
 
 const REPO = process.env.TALKS_REPO ?? 'https://github.com/vitorvasc/talks.git';
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -28,14 +37,14 @@ function findReadmes(dir, base) {
 function sync() {
   const tmp = mkdtempSync(join(tmpdir(), 'talks-'));
   try {
-    execFileSync('git', ['clone', '--depth', '1', '--quiet', REPO, tmp], { stdio: 'pipe', timeout: 60_000 });
+    execFileSync('git', ['clone', '--depth', '1', '--quiet', REPO, tmp], {stdio: 'pipe', timeout: 60_000});
     const talks = findReadmes(tmp, tmp)
       .map((readme) => parseTalk(readFileSync(readme, 'utf8'), relative(tmp, readme).replace(/\/README\.md$/, '')))
       .sort((a, b) => b.date.localeCompare(a.date));
     writeFileSync(out, `${JSON.stringify(talks, null, 2)}\n`);
     console.log(`[sync-talks] wrote ${talks.length} talks to ${relative(root, out)}`);
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    rmSync(tmp, {recursive: true, force: true});
   }
 }
 

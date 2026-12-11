@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
+import Heading from '@theme/Heading';
 import {usePluginData} from '@docusaurus/useGlobalData';
 import Panel from '@site/src/components/Panel';
 import AiUsagePanel from '@site/src/components/widgets/AiUsagePanel';
@@ -17,12 +18,20 @@ const isoDay = (value: string | number) => new Date(value).toISOString().slice(0
 function Intro() {
   return (
     <section className={styles.intro}>
-      <img className={styles.avatar} src="/img/avatar.png" alt="Cartoon of Vitor with two dachshunds" width={96} height={96} />
+      <img
+        className={styles.avatar}
+        src="/img/avatar.png"
+        alt="Cartoon of Vitor with two dachshunds"
+        width={96}
+        height={96}
+      />
       <div>
         <p className={styles.prompt}>
           <span className={styles.promptUser}>vitor@vasconcellos.dev</span>:~$ whoami
         </p>
-        <h1 className={styles.name}>Vitor Vasconcellos</h1>
+        <Heading as="h1" className={styles.name}>
+          Vitor Vasconcellos
+        </Heading>
         <p className={styles.headline}>
           Software engineer at DoorDash, OpenTelemetry maintainer. I work on observability and open source, and write
           about what I learn along the way.

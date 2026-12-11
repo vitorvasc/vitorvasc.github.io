@@ -7,7 +7,7 @@
 const LINK = /\[([^\]]+)\]\(([^)]+)\)/g;
 
 function parseLinks(cell) {
-  return [...cell.matchAll(LINK)].map(([, text, url]) => ({ text, url }));
+  return [...cell.matchAll(LINK)].map(([, text, url]) => ({text, url}));
 }
 
 function stripLinks(cell) {
@@ -18,7 +18,10 @@ function parseTable(lines) {
   const rows = {};
   for (const line of lines) {
     if (!line.trim().startsWith('|')) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     if (cells.length < 2) continue;
     const [key, value] = cells;
     if (!key || /^-+$/.test(key) || key === 'Key Information') continue;
@@ -33,7 +36,10 @@ function parseAbstract(markdown) {
   const body = markdown.slice(markdown.indexOf('\n', start) + 1);
   const end = body.search(/^## /m);
   const section = (end < 0 ? body : body.slice(0, end)).trim();
-  return section.split(/\n\s*\n/)[0].replace(/\s*\n\s*/g, ' ').trim();
+  return section
+    .split(/\n\s*\n/)[0]
+    .replace(/\s*\n\s*/g, ' ')
+    .trim();
 }
 
 /**

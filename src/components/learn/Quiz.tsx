@@ -36,7 +36,9 @@ export default function Quiz({title = 'Check yourself', questions}: Props) {
       <header className={styles.boxHeader}>
         <span>{title}</span>
         <span className={styles.boxMeta}>
-          {answered === questions.length ? `${correct}/${questions.length} correct` : `${answered}/${questions.length} answered`}
+          {answered === questions.length
+            ? `${correct}/${questions.length} correct`
+            : `${answered}/${questions.length} answered`}
         </span>
       </header>
       <ol className={styles.quizList}>
@@ -58,14 +60,20 @@ export default function Quiz({title = 'Check yourself', questions}: Props) {
                       styles.quizOption,
                       done && oi === question.answer && styles.right,
                       done && choice === oi && oi !== question.answer && styles.wrong,
-                    )}>
+                    )}
+                  >
                     <span className={styles.quizKey}>{String.fromCharCode(97 + oi)}</span>
                     {option}
                   </button>
                 ))}
               </div>
               {done && (
-                <p className={clsx(styles.feedback, choice === question.answer ? styles.feedbackRight : styles.feedbackWrong)}>
+                <p
+                  className={clsx(
+                    styles.feedback,
+                    choice === question.answer ? styles.feedbackRight : styles.feedbackWrong,
+                  )}
+                >
                   <strong>{choice === question.answer ? 'Correct. ' : 'Not quite. '}</strong>
                   {question.explain}
                 </p>
@@ -75,10 +83,7 @@ export default function Quiz({title = 'Check yourself', questions}: Props) {
         })}
       </ol>
       {answered > 0 && (
-        <button
-          type="button"
-          className={styles.reset}
-          onClick={() => setPicked(questions.map(() => null))}>
+        <button type="button" className={styles.reset} onClick={() => setPicked(questions.map(() => null))}>
           reset
         </button>
       )}

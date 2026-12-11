@@ -172,8 +172,8 @@ export default function PruningLab() {
           <div className={styles.barFill} style={{width: `${(readMb / fileMb) * 100}%`}} />
         </div>
         <p className={styles.note}>
-          The footer ({fmt(FOOTER_MB)}) is read first in every case: it holds the schema, the row group
-          offsets and the min/max statistics used above.
+          The footer ({fmt(FOOTER_MB)}) is read first in every case: it holds the schema, the row group offsets and the
+          min/max statistics used above.
         </p>
       </div>
     </section>
