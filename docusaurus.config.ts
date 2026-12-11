@@ -247,14 +247,6 @@ const config: Config = {
       theme: prismThemes.github,
       darkTheme: prismThemes.vsDark,
       additionalLanguages: ['bash', 'docker', 'diff', 'toml'],
-      magicComments: [
-        {
-          className: 'theme-code-block-highlighted-line',
-          line: 'highlight-next-line',
-          block: {start: 'highlight-start', end: 'highlight-end'},
-        },
-        {className: 'code-block-error-line', line: 'This will error'},
-      ],
     },
   } satisfies Preset.ThemeConfig,
 };
