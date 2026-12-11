@@ -4,7 +4,7 @@ slug: 7-days-otel-day-3-setting-up-collector
 date: 2025-05-28
 authors: [vitor]
 tags: [opentelemetry, observability, 7-days-of-opentelemetry]
-image: ./cover.png
+image: ./cover.jpg
 draft: true
 ---
 

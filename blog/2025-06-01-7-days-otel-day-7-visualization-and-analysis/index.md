@@ -4,7 +4,7 @@ slug: 7-days-otel-day-7-visualization-and-analysis
 date: 2025-06-01
 authors: [vitor]
 tags: [opentelemetry, observability, 7-days-of-opentelemetry]
-image: ./cover.png
+image: ./cover.jpg
 draft: true
 ---
 
