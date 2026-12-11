@@ -1,0 +1,163 @@
+---
+title: ClickHouse MergeTree next to Parquet
+sidebar_label: 3. ClickHouse vs Parquet
+description: Parts, granules and the sparse primary index mapped onto Parquet row groups, pages and statistics, with the OTel exporter schema and published numbers.
+---
+
+import Quiz from '@site/src/components/learn/Quiz';
+import Recall from '@site/src/components/learn/Recall';
+
+# ClickHouse MergeTree next to Parquet
+
+**Goal:** map each Parquet structure from [lesson 1](./01-parquet-file-anatomy.mdx) to its MergeTree counterpart, and predict which side is faster for a given telemetry query.
+
+:::tip[Primary source]
+ClickHouse's [observability schema design guide](https://clickhouse.com/docs/use-cases/observability/schema-design) covers ordering keys, attribute maps and trace ID lookups for OTel data. Read it with the exporter's [`traces_table.sql`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/clickhouseexporter/internal/sqltemplates/traces_table.sql) open next to it.
+:::
+
+## Format versus database
+
+Parquet specifies bytes in a file. A Parquet-based backend supplies the rest: a write buffer, compaction, extra indexes, and a catalog of which files exist. MergeTree is a table engine with all of those built in, and its parts use a ClickHouse-specific format. ClickHouse's own Parquet benchmark post says the comparison "isn't entirely apples to apples" for this reason ([ClickHouse blog](https://clickhouse.com/blog/clickhouse-and-parquet-a-foundation-for-fast-lakehouse-analytics)).
+
+## How MergeTree stores data
+
+- **Parts.** Each insert writes a new immutable *part*, a directory holding the data, a sparse primary index, skip indexes and checksums. A background job merges small parts into larger ones, typically up to about 150 GB compressed ([parts](https://clickhouse.com/docs/parts)).
+- **ORDER BY.** Rows inside every part are sorted by the table's `ORDER BY` key. In Parquet, the writer chooses the sort order; in MergeTree, the table definition enforces it for every part.
+- **Granules and the sparse index.** Rows are grouped into *granules* of 8192 rows by default. The primary index holds one entry (a *mark*) per granule, which keeps it small enough to stay in memory, and per-column mark files map each granule to its offset in the column file ([sparse primary index guide](https://clickhouse.com/docs/guides/best-practices/sparse-primary-indexes)).
+- **Skip indexes.** Optional `minmax`, `set`, `bloom_filter` and `text` indexes summarise blocks of granules, like Parquet's page index and bloom filters ([MergeTree](https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree)).
+- **Codecs.** Each column picks its codec chain, for example `Delta(8), ZSTD(3)` for timestamps.
+
+| Parquet | MergeTree | Difference |
+|---|---|---|
+| File | Part | Both immutable. MergeTree merges parts itself; a Parquet backend runs its own compaction. |
+| Row group | No direct equivalent | Parquet skips and parallelises by row group; MergeTree reads ranges of granules inside a part. |
+| Page | Granule (8192 rows) | The granule is the unit the sparse index points at. |
+| Footer min/max per row group | Sparse primary index (one mark per granule) | Both prune by key range; the MergeTree index is always on the sort key. |
+| Page index (ColumnIndex) | `minmax` skip index | Per-block min/max on non-key columns. |
+| Bloom filter per column chunk | `bloom_filter` / `text` skip index | Both answer "definitely not here" for needle values. |
+| Encodings + compression per column | Codec chain per column | `RLE_DICTIONARY` corresponds roughly to `LowCardinality(String)`. |
+| Writer's sort order | `ORDER BY` key | MergeTree guarantees the order in every part. |
+
+<Recall prompt="What does a MergeTree mark point to, and how many rows does it cover by default?">
+
+One mark per granule, 8192 rows by default. The primary index stores the key value at each granule start, and the per-column mark files give the offset of that granule in each column's data file.
+
+</Recall>
+
+## The OTel traces table
+
+The OpenTelemetry Collector's ClickHouse exporter (traces and logs: beta, metrics: alpha, per its [README](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/clickhouseexporter)) creates this table, trimmed here:
+
+```sql
+CREATE TABLE otel_traces (
+    Timestamp          DateTime64(9) CODEC(Delta(8), ZSTD(3)),
+    TraceId            String CODEC(ZSTD(3)),
+    ServiceName        LowCardinality(String) CODEC(ZSTD(3)),
+    SpanName           LowCardinality(String) CODEC(ZSTD(3)),
+    SpanAttributes     Map(LowCardinality(String), String) CODEC(ZSTD(3)),
+    Duration           UInt64 CODEC(T64, ZSTD(3)),
+    -- ...
+    INDEX idx_trace_id TraceId TYPE bloom_filter(0.001) GRANULARITY 1,
+    INDEX idx_duration Duration TYPE minmax GRANULARITY 1
+) ENGINE = MergeTree
+PARTITION BY toDate(Timestamp)
+ORDER BY (ServiceName, SpanName, toDateTime(Timestamp), Timestamp)
+SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1
+```
+
+Source: [`traces_table.sql`](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/clickhouseexporter/internal/sqltemplates/traces_table.sql). Compare it with Tempo:
+
+- **Sort key.** The ClickHouse table sorts spans by service, span name, then time. Tempo sorts trace rows by trace ID ([block format](https://grafana.com/docs/tempo/latest/reference-tempo-architecture/block-format/)). ClickHouse optimises for "spans of service X in a time range"; Tempo optimises for fetching whole traces.
+- **Trace by ID.** With spans sorted by service, a trace's spans are scattered. The exporter adds a bloom filter on `TraceId` and an `otel_traces_trace_id_ts` table, filled by a materialized view, that stores the min and max timestamp of each trace sorted by `TraceId`. A trace lookup reads that small table first, then filters `otel_traces` by the time range ([schema design](https://clickhouse.com/docs/use-cases/observability/schema-design)). Tempo solves the same problem with its own bloom filters and ID index.
+- **Attributes.** Attributes go into `Map` columns. The schema guide recommends materialized columns that promote frequently queried map values to root columns ([schema design](https://clickhouse.com/docs/use-cases/observability/schema-design)), which is the same move as Tempo's dedicated columns.
+
+## Published numbers
+
+Both come from ClickHouse, Inc.
+
+- **ClickBench, 43 queries, cold** ([May 2025 post](https://clickhouse.com/blog/clickhouse-and-parquet-a-foundation-for-fast-lakehouse-analytics)): MergeTree finished in 28 s processing 113 GiB; the same data as Parquet took 56 s processing 468 GiB. The authors attribute MergeTree's lead to the sparse primary index, PREWHERE and lazy materialization.
+- **Native Parquet reader** ([25.8 release post](https://clickhouse.com/blog/clickhouse-release-25-08)): a new reader that bypasses Arrow, experimental at release, improved ClickBench queries over Parquet by an average of 1.81×.
+
+I found no published benchmark comparing the two on OTel traces or Prometheus metrics specifically.
+
+## Metrics in ClickHouse
+
+The exporter stores OTel metrics in one table per point type (sum, gauge, histogram, exponential histogram, summary); this part of the exporter is alpha. For Prometheus:
+
+- ClickHouse accepts remote write and remote read and answers PromQL queries, but PromQL evaluates float samples only and ignores native histograms ([Prometheus interface](https://clickhouse.com/docs/interfaces/prometheus)).
+- The `TimeSeries` table engine behind it is a private preview feature that "may change in backwards-incompatible ways" ([TimeSeries engine](https://clickhouse.com/docs/engines/table-engines/special/time_series)).
+- The observability introduction still calls metrics "less mature" and lists a metrics-heavy, PromQL-dependent workload as a case where Prometheus should keep the metrics ([introduction](https://clickhouse.com/docs/use-cases/observability/introduction)).
+
+## The write path
+
+MergeTree parts and Parquet files share one constraint: both are immutable, so small writes create many small units that must be merged.
+
+- ClickHouse recommends inserts of at least 1,000 rows, ideally 10,000 to 100,000, or async inserts that batch on the server ([insert strategy](https://clickhouse.com/docs/best-practices/selecting-an-insert-strategy)).
+- Updates and deletes run as mutations that rewrite whole parts, so even a one-row change can cause large rewrites ([avoid mutations](https://clickhouse.com/docs/best-practices/avoid-mutations)).
+
+## Which side should win, by query shape
+
+This table is my reading of the sources above, not a benchmark.
+
+| Query shape | Likely faster | Why |
+|---|---|---|
+| Spans of one service in the last hour, filtered by duration | MergeTree | Matches the `ORDER BY` prefix; the sparse index narrows to a few granules. |
+| Fetch one trace by ID | Depends on the extra structures | Both need an ID index (lookup table or bloom filter); neither format handles it alone. |
+| Scan months of cold data, a few columns | Parquet on object storage | Columnar and stateless; any engine can read it. Speed depends on the engine. |
+| Dashboard queries with high concurrency | MergeTree | ClickHouse's data lake guide recommends loading lake data into MergeTree for this ([guide](https://clickhouse.com/docs/use-cases/data-lake/getting-started/accelerating-analytics)). |
+| PromQL over Prometheus metrics | Neither yet | ClickHouse PromQL is float-only on a preview engine; Cortex/Thanos Parquet is experimental. |
+
+<Quiz
+  questions={[
+    {
+      q: 'Which MergeTree structure plays the role of Parquet footer min/max statistics on the sort key?',
+      options: [
+        'The sparse primary index of marks',
+        'The background merge of small parts',
+        'The codec chain on each column',
+        'The partition key on the Timestamp',
+      ],
+      answer: 0,
+      explain:
+        'The sparse primary index stores the sort key at the start of each 8192-row granule, so ClickHouse can skip granule ranges the way a Parquet reader skips row groups by min/max.',
+    },
+    {
+      q: 'otel_traces is sorted by ServiceName, SpanName, time. How does the exporter make trace-by-ID lookups cheap?',
+      options: [
+        'It sorts each part by TraceId again',
+        'It stores TraceId as a LowCardinality string',
+        "It looks up each trace's time range",
+        'It writes one table for each service',
+      ],
+      answer: 2,
+      explain:
+        'A materialized view fills otel_traces_trace_id_ts with min/max timestamps per TraceId, sorted by TraceId. The query reads that table, then filters otel_traces by time, helped by a bloom filter on TraceId.',
+    },
+    {
+      q: 'In the May 2025 ClickBench run, why did MergeTree finish faster than Parquet?',
+      options: [
+        'Parquet files were stored on remote disks',
+        'MergeTree used a newer, better compression codec',
+        'Parquet files were not sorted on disk',
+        'MergeTree read a quarter of the data',
+      ],
+      answer: 3,
+      explain:
+        'MergeTree processed 113 GiB against 468 GiB for Parquet, thanks to the sparse index, PREWHERE and lazy materialization.',
+    },
+    {
+      q: 'Tempo dedicated columns and ClickHouse materialized columns solve the same problem. Which one?',
+      options: [
+        'Trace IDs scattered across many parts',
+        'Hot attributes buried in generic maps',
+        'Small inserts creating too many parts',
+        'Float samples losing all their precision',
+      ],
+      answer: 1,
+      explain:
+        'Both promote frequently filtered attributes out of a generic key/value structure into their own column, so a query reads only that column.',
+    },
+  ]}
+/>
+
+Next: [What engines build around Parquet](./04-engines-around-parquet.mdx).

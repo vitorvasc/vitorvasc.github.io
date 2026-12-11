@@ -12,8 +12,7 @@ Each page shows when it was last updated. Expect rough edges.
 
 ## Topics
 
-- **OpenTelemetry & Observability**: instrumentation, the Collector, semantic conventions, tracing at scale.
-- **ClickHouse**: schema design and queries for telemetry data.
-- **Kubernetes & Cloud**: clusters, GitOps, and the infrastructure I run.
+- **Observability**: OpenTelemetry instrumentation, the Collector, semantic conventions, tracing at scale. Includes the [telemetry storage](./observability/telemetry-storage/index.md) study path on Parquet and ClickHouse.
+- **Infrastructure**: Kubernetes, cloud, GitOps, and the infrastructure I run.
 - **AI tooling**: coding agents and the workflows around them.
 - **Cheat sheets**: short command and config references.

@@ -1,0 +1,128 @@
+---
+title: Parquet in trace and metric backends
+sidebar_label: 2. Parquet for traces and metrics
+description: Why Grafana Tempo and Cortex/Thanos adopted Parquet for traces and Prometheus metrics, and what they built on top of it.
+---
+
+import Quiz from '@site/src/components/learn/Quiz';
+import Recall from '@site/src/components/learn/Recall';
+
+# Parquet in trace and metric backends
+
+**Goal:** explain why Tempo (traces) and Cortex/Thanos (Prometheus metrics) moved data to Parquet, and name the pieces each had to build around the format.
+
+:::tip[Primary source]
+Tempo's [2022 Parquet design proposal](https://github.com/grafana/tempo/blob/main/docs/design-proposals/2022-04%20Parquet.md) is the most detailed public write-up of putting telemetry in Parquet: the alternatives considered, the schema, early benchmarks and open questions.
+:::
+
+## Traces: Grafana Tempo
+
+**The problem.** Tempo's earlier blocks stored traces as protobuf. Searching meant unmarshalling every trace in the block, and the design doc estimates that even at about 60 GB/s from object storage, searches over more than 24 hours of a large dataset were not feasible ([design doc](https://github.com/grafana/tempo/blob/main/docs/design-proposals/2022-04%20Parquet.md)).
+
+**Alternatives.** A flatbuffer format that round-trips full traces came out about 50% larger than the existing blocks. The Parquet prototype was about 5% *smaller* than protobuf (same source).
+
+**The early benchmark.** On local SSD, the query `cluster=ops and minDuration=1s` took 21.11 s on protobuf and 0.18 s on Parquet, finding the same 55 traces. The Parquet run made 290 reads totalling 6.65 MB. The doc calls these "super early benchmarks" (same source).
+
+**The schema.** Each Parquet row is one trace, with resource spans, scope spans and spans nested inside it as repeated groups, and rows are sorted by trace ID ([block format](https://grafana.com/docs/tempo/latest/reference-tempo-architecture/block-format/)). Grafana chose the nested layout over a flattened span-per-row layout ([schema](https://grafana.com/docs/tempo/latest/operations/schema/)).
+
+**Trace-by-ID needs more than Parquet.** Next to `data.parquet`, each Tempo block holds bloom filters for trace ID lookups and an index that maps trace IDs to row groups ([block format](https://grafana.com/docs/tempo/latest/reference-tempo-architecture/block-format/)).
+
+**Attributes are the expensive part.** Generic attribute key/value columns can make up to 70% of a block, and the 10 most-used span attributes typically account for over 50% of attribute size. Tempo 2.3 (vParquet3) added *dedicated columns* that give chosen attributes their own column. In a load test, Grafana measured up to 75% lower tail latency and up to 70% less CPU and 50% less memory in the queriers. The same post says the per-tenant configuration "does not scale for Tempo installations with hundreds of tenants" ([Grafana blog](https://grafana.com/blog/accelerate-traceql-queries-at-scale-with-dedicated-attribute-columns-in-grafana-tempo/)). The current default schema, vParquet5, has 20 spare string and 5 integer dedicated columns ([schema](https://grafana.com/docs/tempo/latest/operations/schema/)).
+
+<Recall prompt="Tempo needed two extra structures beside data.parquet. What are they, and which query do they serve?">
+
+Bloom filters and an index from trace ID to row group. Both serve trace-by-ID lookups, a needle query that column statistics alone handle poorly.
+
+</Recall>
+
+## Prometheus metrics: Cortex and Thanos
+
+**The problem.** Long-term Prometheus data in Cortex and Thanos lives as TSDB blocks on object storage, served by a Store Gateway. The Cortex proposal (April 2025) lists the issues: the TSDB index needs random reads, and each read becomes an object storage request; postings lists bottleneck high-cardinality queries; and the Store Gateway needs local disk and memory for index headers, which makes it hard to scale ([Cortex proposal](https://cortexmetrics.io/docs/proposals/parquet-storage/)).
+
+**The schema.** One row per series. Each label gets its own column (`s_lbl_<name>`), and encoded TSDB chunks go into a few time-partitioned columns (`s_data_<n>`). A bitmap column (`s_col_indexes`) records which label columns a series uses (same source). The shared Go library [`prometheus-community/parquet-common`](https://github.com/prometheus-community/parquet-common) uses the same idea with its own prefixes: `l_` for label columns and `s_data_` for time-partitioned chunk columns.
+
+**Maturity (December 2026).**
+
+- Cortex's [Parquet mode](https://cortexmetrics.io/docs/guides/parquet-mode/) is experimental. Parquet files are stored *in addition to* TSDB blocks, there is a delay between block creation and Parquet availability, and queries fall back to TSDB blocks when Parquet files are missing.
+- `parquet-common` is marked "Early development – expect breaking changes".
+- [`thanos-parquet-gateway`](https://github.com/thanos-io/thanos-parquet-gateway) describes itself as a "POC for a parquet based TSDB in object storage".
+- I found no published benchmark comparing Parquet and TSDB blocks for Prometheus queries.
+
+<Recall prompt="Which Parquet property removes the Store Gateway's need for local index state?">
+
+The footer and page index carry the metadata a reader needs to locate data, so a querier can plan reads from the file itself. TSDB blocks instead need an index header held on local disk and in memory.
+
+</Recall>
+
+## Where Parquet helps and where it doesn't
+
+| Helps | Evidence |
+|---|---|
+| Reading few columns out of many | Tempo search: 0.18 s vs 21.11 s, 6.65 MB read |
+| Skipping data with statistics, page index and bloom filters | [Lesson 1](./01-parquet-file-anatomy.mdx), [spec](https://github.com/apache/parquet-format/blob/master/README.md) |
+| Object storage reads planned from file metadata | Cortex proposal |
+| Size: per-column encodings plus compression | Tempo prototype ~5% smaller than protobuf |
+
+| Costs | Evidence |
+|---|---|
+| Needle lookups (one trace ID) need an extra index | Tempo block format adds bloom filters and an ID index |
+| Wide, sparse attribute maps dominate size and scan cost | Up to 70% of a Tempo block |
+| Fixing attributes with dedicated columns needs per-tenant tuning | Grafana: does not scale to hundreds of tenants |
+| Files are written once, footer last; a write path needs something in front | Cortex converts finished TSDB blocks, with a delay |
+
+The last row is an inference from the spec rather than a measured cost: Parquet has no in-place update, so each backend buffers recent data elsewhere and converts or compacts it into Parquet later. [Lesson 4](./04-engines-around-parquet.mdx) shows a WAL-plus-memtable design that does this explicitly.
+
+<Quiz
+  questions={[
+    {
+      q: 'Why did protobuf blocks make long-range Tempo searches infeasible?',
+      options: [
+        'Search had to unmarshal every trace',
+        'Protobuf blocks could not be compressed',
+        'Object storage refused large block reads',
+        'Trace IDs were missing from blocks',
+      ],
+      answer: 0,
+      explain:
+        'Row-oriented protobuf forces a full decode to test any field. Parquet lets the query read only the columns it filters on.',
+    },
+    {
+      q: 'In the Cortex/Thanos Parquet layout, what is one row?',
+      options: [
+        'One sample of one metric',
+        'One block of one tenant',
+        'One label of one series',
+        'One series with its chunks',
+      ],
+      answer: 3,
+      explain:
+        'Each row is a series: label values in s_lbl_* columns and encoded chunks in time-partitioned s_data_* columns.',
+    },
+    {
+      q: 'What did Tempo add to make filtering on hot span attributes faster?',
+      options: [
+        'A bloom filter on each attribute key',
+        'Dedicated columns for the chosen hot attributes',
+        "A separate table for each tenant's spans",
+        'Flattening the schema to one span row',
+      ],
+      answer: 1,
+      explain:
+        'Dedicated columns pull frequently queried attributes out of the generic key/value columns. Grafana measured up to 75% lower tail latency, with a configuration that does not scale to hundreds of tenants.',
+    },
+    {
+      q: 'What is a stated limitation of Cortex Parquet mode today?',
+      options: [
+        'It cannot read TSDB blocks again',
+        'It requires local SSDs on queriers',
+        'It stores Parquet beside TSDB blocks',
+        'It drops series above a cardinality',
+      ],
+      answer: 2,
+      explain:
+        'The Cortex guide lists storage overhead (Parquet in addition to TSDB blocks), conversion latency, and its experimental status.',
+    },
+  ]}
+/>
+
+Next: [ClickHouse MergeTree next to Parquet](./03-clickhouse-mergetree-vs-parquet.mdx).
