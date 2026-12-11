@@ -20,6 +20,8 @@ Source for [vasconcellos.dev](https://vasconcellos.dev), built with [Docusaurus]
 npm ci
 npm start          # dev server; placeholders on the About page are visible here only
 npm test           # talks parser tests
+npm run lint       # ESLint
+npm run format:check  # Prettier (npm run format to fix)
 npm run typecheck
 npm run build      # fails on broken links
 npm run serve      # serve the production build

@@ -1,0 +1,10 @@
+blog/
+docs/
+package-lock.json
+build/
+.docusaurus/
+src/data/talks.json
+src/data/talks.fallback.json
+*.md
+*.mdx
+static/
