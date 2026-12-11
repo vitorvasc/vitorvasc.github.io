@@ -25,11 +25,13 @@ const config: Config = {
 
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',
+  onDuplicateRoutes: 'throw',
 
   markdown: {
     // .md files are parsed as CommonMark, so legacy posts with `{` or raw
     // HTML don't break MDX compilation. Use .mdx when a page needs JSX.
     format: 'detect',
+    mermaid: true,
     hooks: {
       onBrokenMarkdownLinks: 'throw',
     },
@@ -39,6 +41,42 @@ const config: Config = {
     defaultLocale: 'en',
     locales: ['en'],
   },
+
+  headTags: [
+    {
+      tagName: 'script',
+      attributes: {type: 'application/ld+json'},
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'Person',
+        name: 'Vitor Vasconcellos',
+        url: 'https://vasconcellos.dev',
+        sameAs: [
+          'https://github.com/vitorvasc',
+          'https://www.linkedin.com/in/vvasconcellos/',
+          'https://bsky.app/profile/vasconcellos.dev',
+        ],
+      }),
+    },
+    {
+      tagName: 'script',
+      attributes: {type: 'application/ld+json'},
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'Vitor Vasconcellos',
+        url: 'https://vasconcellos.dev',
+      }),
+    },
+    ...(cfBeaconToken
+      ? [
+          {
+            tagName: 'link',
+            attributes: {rel: 'preconnect', href: 'https://static.cloudflareinsights.com'},
+          },
+        ]
+      : []),
+  ],
 
   scripts: cfBeaconToken
     ? [
@@ -63,6 +101,7 @@ const config: Config = {
         },
         blog: {
           showReadingTime: true,
+          showLastUpdateTime: true,
           blogSidebarTitle: 'Recent posts',
           blogSidebarCount: 10,
           postsPerPage: 10,
@@ -71,6 +110,7 @@ const config: Config = {
           onUntruncatedBlogPosts: 'ignore',
           feedOptions: {
             type: ['rss', 'atom'],
+            limit: false,
             xslt: true,
             copyright: `Copyright © ${new Date().getFullYear()} Vitor Vasconcellos`,
           },
@@ -82,14 +122,37 @@ const config: Config = {
           lastmod: 'date',
           changefreq: null,
           priority: null,
+          ignorePatterns: [
+            '/search',
+            '/blog/archive',
+            '/blog/authors',
+            '/blog/authors/**',
+            '/blog/tags',
+            '/blog/tags/**',
+            '/blog/page/**',
+          ],
         },
       } satisfies Preset.Options,
     ],
   ],
 
-  plugins: ['./plugins/recent-content', './plugins/legacy-redirects'],
+  plugins: [
+    './plugins/recent-content',
+    './plugins/legacy-redirects',
+    [
+      'docusaurus-plugin-llms',
+      {
+        docsDir: [{path: 'docs', routeBasePath: 'notes'}],
+        includeBlog: true,
+        blogRouteBasePath: 'blog',
+        title: 'Vitor Vasconcellos',
+        description: 'Software engineer working on observability, OpenTelemetry and open source.',
+      },
+    ],
+  ],
 
   themes: [
+    '@docusaurus/theme-mermaid',
     [
       '@easyops-cn/docusaurus-search-local',
       {
@@ -115,6 +178,18 @@ const config: Config = {
     colorMode: {
       defaultMode: 'dark',
       respectPrefersColorScheme: false,
+    },
+    docs: {
+      sidebar: {
+        hideable: true,
+      },
+    },
+    tableOfContents: {
+      minHeadingLevel: 2,
+      maxHeadingLevel: 4,
+    },
+    mermaid: {
+      theme: {light: 'neutral', dark: 'dark'},
     },
     navbar: {
       title: 'vasconcellos.dev',
@@ -172,6 +247,14 @@ const config: Config = {
       theme: prismThemes.github,
       darkTheme: prismThemes.vsDark,
       additionalLanguages: ['bash', 'docker', 'diff', 'toml'],
+      magicComments: [
+        {
+          className: 'theme-code-block-highlighted-line',
+          line: 'highlight-next-line',
+          block: {start: 'highlight-start', end: 'highlight-end'},
+        },
+        {className: 'code-block-error-line', line: 'This will error'},
+      ],
     },
   } satisfies Preset.ThemeConfig,
 };
