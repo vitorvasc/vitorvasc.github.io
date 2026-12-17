@@ -16,15 +16,17 @@ Source for [vasconcellos.dev](https://vasconcellos.dev), built with [Docusaurus]
 
 ## Development
 
+Uses pnpm, pinned in `package.json`. Run `corepack enable` once so `pnpm` resolves to that version.
+
 ```sh
-npm ci
-npm start          # dev server; placeholders on the About page are visible here only
-npm test           # talks parser tests
-npm run lint       # ESLint
-npm run format:check  # Prettier (npm run format to fix)
-npm run typecheck
-npm run build      # fails on broken links
-npm run serve      # serve the production build
+pnpm install
+pnpm start          # dev server; placeholders on the About page are visible here only
+pnpm test           # talks parser and image budget tests
+pnpm lint           # ESLint
+pnpm format:check   # Prettier (pnpm format to fix)
+pnpm typecheck
+pnpm build          # fails on broken links
+pnpm serve          # serve the production build
 ```
 
 ## Deployment
