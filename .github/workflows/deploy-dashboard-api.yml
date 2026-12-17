@@ -1,0 +1,39 @@
+name: Deploy dashboard API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - workers/dashboard-api/**
+      - pnpm-lock.yaml
+      - .github/workflows/deploy-dashboard-api.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds CLOUDFLARE_API_TOKEN and accepts deployments from main only.
+    environment:
+      name: dashboard-api
+      url: https://vasconcellos.dev/api/v1/ai-usage.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node --test workers/dashboard-api/test/*.test.mjs
+      - run: pnpm --filter dashboard-api run deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

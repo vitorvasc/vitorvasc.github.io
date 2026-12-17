@@ -1,12 +1,5 @@
 import {useEffect, useState} from 'react';
-
-// Contract for every dashboard widget snapshot served by the dashboard-api
-// Worker at /api/v1/<name>.json.
-export type WidgetSnapshot<T> = {
-  version: number;
-  generatedAt: string;
-  data: T;
-};
+import type {WidgetSnapshot} from '../../../workers/dashboard-api/src/contract';
 
 export type WidgetState<T> =
   | {status: 'loading'}
@@ -48,6 +41,11 @@ export function useWidget<T>(name: string): WidgetState<T> {
   }, [name]);
 
   return state;
+}
+
+/** Collectors run every hour, so a day without a new snapshot means they fail. */
+export function isStale(iso: string, now = Date.now()): boolean {
+  return now - Date.parse(iso) > 24 * 60 * 60_000;
 }
 
 export function formatAge(iso: string, now = Date.now()): string {

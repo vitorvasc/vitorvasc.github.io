@@ -57,11 +57,23 @@
   font-size: 0.8125rem;
 }
 
+.bars + .bars {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--site-border);
+}
+
 .bars li {
   display: grid;
-  grid-template-columns: 7rem 1fr 4rem;
+  grid-template-columns: 9rem 1fr 4rem;
   align-items: center;
   gap: 0.5rem;
+}
+
+.bars li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bars li > span:last-child {
