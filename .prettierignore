@@ -1,6 +1,6 @@
 blog/
 docs/
-package-lock.json
+pnpm-lock.yaml
 build/
 .docusaurus/
 src/data/talks.json
