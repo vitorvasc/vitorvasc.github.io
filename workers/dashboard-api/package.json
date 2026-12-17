@@ -1,0 +1,17 @@
+{
+  "name": "dashboard-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "wrangler": "^4.174.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

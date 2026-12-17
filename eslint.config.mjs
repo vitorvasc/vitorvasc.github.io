@@ -34,7 +34,12 @@ export default tseslint.config(
     languageOptions: {sourceType: 'commonjs', globals: globals.node},
   },
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['workers/**/*.ts'],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: {globals: globals.serviceworker},
+  },
+  {
+    files: ['scripts/**/*.mjs', 'workers/**/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: {sourceType: 'module', globals: globals.node},
   },

@@ -1,3 +1,7 @@
+packages:
+  - workers/*
 allowBuilds:
   '@swc/core': false
   core-js: false
+  esbuild: false
+  workerd: false

@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vasconcellos-dev-dashboard-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Terraform owns the vasconcellos.dev/api/* route and the KV namespace
+  // (daybreaker-stack, Cloudflare stack).
+  "workers_dev": false,
+  "preview_urls": false,
+  "kv_namespaces": [{"binding": "WIDGETS", "id": "8587c18a496a44208b869a19ce599f4a"}],
+  "triggers": {"crons": ["17 * * * *"]},
+  // Collector errors only: one log line per page view would add cost and no information.
+  "observability": {"enabled": true, "logs": {"invocation_logs": false}},
+}

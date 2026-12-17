@@ -9,6 +9,7 @@ Source for [vasconcellos.dev](https://vasconcellos.dev), built with [Docusaurus]
 | `blog/` | Dated posts, one folder per post (`YYYY-MM-DD-slug/index.md` plus images). `draft: true` hides a post from production builds. |
 | `docs/` | Notes, served at `/notes`. Folders are sidebar categories (`_category_.json`). |
 | `src/pages/` | Home dashboard, Talks and About. |
+| `workers/dashboard-api/` | Cloudflare Worker that collects the widget data every hour and serves it at `/api/v1/`. See its [README](workers/dashboard-api/README.md). |
 | `src/components/widgets/` | Dashboard widgets. `useWidget(name)` loads `/api/v1/<name>.json` from the dashboard-api Worker, then `/data/<name>.fallback.json`. |
 | `scripts/sync-talks.mjs` | Clones [vitorvasc/talks](https://github.com/vitorvasc/talks) before `start` and `build` and writes `src/data/talks.json`. Falls back to `src/data/talks.fallback.json` offline. |
 | `plugins/recent-content/` | Exposes the latest posts and notes to the home page. |

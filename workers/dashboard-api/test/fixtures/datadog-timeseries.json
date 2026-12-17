@@ -1,0 +1,133 @@
+{
+  "data": {
+    "id": "0",
+    "type": "timeseries_response",
+    "attributes": {
+      "series": [
+        {
+          "group_tags": ["model:claude-fable-5-2"],
+          "query_index": 0,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-haiku-5-5"],
+          "query_index": 0,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-opus-5-5"],
+          "query_index": 0,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-sonnet-5-5"],
+          "query_index": 0,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-fable-5-2"],
+          "query_index": 1,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-opus-5-5"],
+          "query_index": 1,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-haiku-5-5"],
+          "query_index": 1,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-sonnet-5-5"],
+          "query_index": 1,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-opus-5-5"],
+          "query_index": 2,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-fable-5-2"],
+          "query_index": 2,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-haiku-5-5"],
+          "query_index": 2,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:claude-sonnet-5-5"],
+          "query_index": 2,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:gpt-6.2-sol"],
+          "query_index": 3,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:gpt-6.3-astra"],
+          "query_index": 3,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:gpt-6-luna"],
+          "query_index": 3,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:gpt-6.1-terra"],
+          "query_index": 3,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:gpt-6.2-sol"],
+          "query_index": 4,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:gpt-6.1-terra"],
+          "query_index": 4,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:gpt-6.3-astra"],
+          "query_index": 4,
+          "unit": null
+        },
+        {
+          "group_tags": ["model:gpt-6-luna"],
+          "query_index": 4,
+          "unit": null
+        }
+      ],
+      "times": [1796860800000, 1796947200000, 1797379200000],
+      "values": [
+        [1000, 1010, 1020],
+        [null, 2010, 2020],
+        [3000, 3010, 3020],
+        [null, 4010, 4020],
+        [5000, 5010, 5020],
+        [6000, 6010, 6020],
+        [null, 7010, 7020],
+        [null, 8010, 8020],
+        [9000, 9010, 9020],
+        [10000, 10010, 10020],
+        [null, 11010, 11020],
+        [null, 12010, 12020],
+        [null, 13010, 13020],
+        [null, null, 14020],
+        [null, 15010, 15020],
+        [null, 16010, 16020],
+        [null, 17010, 17020],
+        [null, 18010, 18020],
+        [null, null, 19020],
+        [null, 20010, 20020]
+      ]
+    }
+  }
+}

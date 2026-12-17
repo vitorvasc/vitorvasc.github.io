@@ -1,19 +1,13 @@
 import Panel from '@site/src/components/Panel';
-import {formatAge, useWidget} from './useWidget';
+import type {AiUsage} from '../../../workers/dashboard-api/src/contract';
+import {formatAge, isStale, useWidget} from './useWidget';
 import styles from './widgets.module.css';
 
-// Snapshot shape produced by the dashboard-api `ai-usage` collector.
-// Aggregates only: no sessions, repositories or prompts.
-export type AiUsage = {
-  windowDays: number;
-  totals: {tokens: number; costUsd: number | null};
-  byTool: {tool: string; tokens: number; costUsd: number | null}[];
-  byModel: {model: string; tokens: number}[];
-  daily: {date: string; tokens: number}[];
-};
+const TOP_MODELS = 5;
 
 const compact = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
 const usd = new Intl.NumberFormat('en', {style: 'currency', currency: 'USD', maximumFractionDigits: 0});
+const percent = new Intl.NumberFormat('en', {style: 'percent', maximumFractionDigits: 0});
 
 function Sparkline({points}: {points: number[]}) {
   if (points.length < 2) return null;
@@ -35,6 +29,30 @@ function Sparkline({points}: {points: number[]}) {
   );
 }
 
+function Bars({label, rows, total}: {label: string; rows: {name: string; tokens: number}[]; total: number}) {
+  return (
+    <ul className={styles.bars} aria-label={label}>
+      {rows.map(({name, tokens}) => (
+        <li key={name}>
+          <span title={name}>{name}</span>
+          <span
+            className={styles.bar}
+            style={{'--share': tokens / Math.max(total, 1)} as React.CSSProperties}
+            aria-hidden="true"
+          />
+          <span>{compact.format(tokens)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function topModels(byModel: AiUsage['byModel']) {
+  const rows = byModel.slice(0, TOP_MODELS).map((m) => ({name: m.model, tokens: m.tokens}));
+  const rest = byModel.slice(TOP_MODELS).reduce((total, m) => total + m.tokens, 0);
+  return rest > 0 ? [...rows, {name: 'other', tokens: rest}] : rows;
+}
+
 export default function AiUsagePanel() {
   const state = useWidget<AiUsage>('ai-usage');
 
@@ -50,37 +68,32 @@ export default function AiUsagePanel() {
   }
 
   const {data, generatedAt} = state.snapshot;
+  const {tokens, cachedTokens, costUsd} = data.totals;
   return (
     <Panel
       title="ai coding usage"
-      status={state.source === 'live' ? 'ok' : 'stale'}
+      status={state.source === 'live' && !isStale(generatedAt) ? 'ok' : 'stale'}
       meta={`${data.windowDays}d · ${formatAge(generatedAt)}`}
     >
       <div className={styles.stats}>
         <div>
-          <span className={styles.statValue}>{compact.format(data.totals.tokens)}</span>
+          <span className={styles.statValue}>{compact.format(tokens)}</span>
           <span className={styles.statLabel}>tokens</span>
         </div>
-        {data.totals.costUsd !== null && (
+        <div>
+          <span className={styles.statValue}>{percent.format(cachedTokens / Math.max(tokens, 1))}</span>
+          <span className={styles.statLabel}>cached</span>
+        </div>
+        {costUsd !== null && (
           <div>
-            <span className={styles.statValue}>{usd.format(data.totals.costUsd)}</span>
+            <span className={styles.statValue}>{usd.format(costUsd)}</span>
             <span className={styles.statLabel}>claude cost</span>
           </div>
         )}
       </div>
       <Sparkline points={data.daily.map((d) => d.tokens)} />
-      <ul className={styles.bars}>
-        {data.byTool.map((t) => (
-          <li key={t.tool}>
-            <span>{t.tool}</span>
-            <span
-              className={styles.bar}
-              style={{'--share': t.tokens / Math.max(data.totals.tokens, 1)} as React.CSSProperties}
-            />
-            <span>{compact.format(t.tokens)}</span>
-          </li>
-        ))}
-      </ul>
+      <Bars label="Tokens by tool" rows={data.byTool.map((t) => ({name: t.tool, tokens: t.tokens}))} total={tokens} />
+      <Bars label="Tokens by model" rows={topModels(data.byModel)} total={tokens} />
     </Panel>
   );
 }
