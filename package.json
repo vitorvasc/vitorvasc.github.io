@@ -18,7 +18,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "check": "\"$npm_execpath\" lint && \"$npm_execpath\" format:check && \"$npm_execpath\" test && \"$npm_execpath\" build && \"$npm_execpath\" typecheck"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",

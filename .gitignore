@@ -15,3 +15,6 @@ src/data/talks.json
 !.env.example
 npm-debug.log*
 .inbox/
+
+# Private working notes
+study/

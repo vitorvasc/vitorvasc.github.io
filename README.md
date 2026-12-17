@@ -20,6 +20,7 @@ Uses pnpm, pinned in `package.json`. Run `corepack enable` once so `pnpm` resolv
 
 ```sh
 pnpm install
+pnpm check          # everything CI runs: lint, format check, tests, build, typecheck
 pnpm start          # dev server; placeholders on the About page are visible here only
 pnpm test           # talks parser and image budget tests
 pnpm lint           # ESLint
